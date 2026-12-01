@@ -80,7 +80,8 @@
       "serverAdmin": "Serveradministrator",
       "moderator": "Moderator",
       "musicOperator": "Musik-Operator",
-      "custom": "Eigene Rolle"
+      "custom": "Eigene Rolle",
+      "portal": "Self-Service-Portal"
     }
   },
   "nav": {
@@ -155,6 +156,30 @@
   },
   "layout": {},
   "portal": {
+    "loading": "Lädt…",
+    "notAvailableHere": "Diese Funktion steht dir nicht zur Verfügung, oder es gibt sie nicht.",
+    "nav": {
+      "label": "Portal-Funktionen"
+    },
+    "features": {
+      "profile": {
+        "name": "Mein Profil",
+        "description": "Nickname, Online-Status, Servergruppen und eindeutige ID."
+      },
+      "groups": {
+        "name": "Gruppen",
+        "description": "Server-Gruppen, die der Admin freigegeben hat, selbst nehmen und wieder abgeben."
+      }
+    },
+    "privacy": {
+      "title": "Datenschutz",
+      "text": "Bei der Anmeldung schickt dir der Server den Code als Privatnachricht in TeamSpeak. Der Betreiber dieses Portals speichert deine eindeutige ID, deinen Nickname, deine Datenbank-ID auf dem TeamSpeak-Server sowie wann du dich verknüpft und zuletzt angemeldet hast. Dein Browser behält die Anmeldung bis zum Abmelden und die Sprache; Cookies werden keine gesetzt."
+    },
+    "footer": {
+      "label": "Angaben des Betreibers",
+      "privacy": "Datenschutzerklärung",
+      "imprint": "Impressum"
+    },
     "title": "Self-Service-Portal",
     "signOut": "Abmelden",
     "notAvailable": "Das Self-Service-Portal ist auf diesem Server nicht verfügbar.",
@@ -179,16 +204,59 @@
       "linkedAt": "Verknüpft seit"
     },
     "errors": {
+      "featureOff": "Diese Funktion ist ausgeschaltet.",
+      "featureNotAllowed": "Deine Servergruppen geben keinen Zugang zu dieser Funktion.",
       "tooMany": "Zu viele Versuche. Bitte warte ein paar Minuten.",
       "wrongCode": "Der Code ist falsch oder nicht mehr gültig. Fordere bei Bedarf einen neuen an.",
       "notAllowed": "Deine Servergruppen geben keinen Zugang zum Portal.",
       "off": "Das Portal ist auf diesem Server ausgeschaltet.",
       "unreachable": "Der TeamSpeak-Server ist gerade nicht erreichbar. Bitte versuche es später erneut.",
       "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+    },
+    "groups": {
+      "intro": "Schalte eine Gruppe an, um beizutreten, und aus, um sie zu verlassen. TeamSpeak zeigt die Änderung sofort.",
+      "limitInfo": "Du hast {{held}} von höchstens {{max}} dieser Gruppen.",
+      "none": "Hier gibt es gerade keine Gruppen zur Auswahl.",
+      "temporary": "Läuft ab",
+      "temporaryHint": "Eine Gruppe mit „Läuft ab“ hast du befristet bekommen; sie endet von selbst und lässt sich hier nicht entfernen.",
+      "added": "Du bist jetzt in „{{name}}“.",
+      "removed": "Du hast „{{name}}“ verlassen.",
+      "alreadyIn": "Du warst schon in „{{name}}“.",
+      "alreadyOut": "Du warst schon nicht mehr in „{{name}}“.",
+      "errors": {
+        "notSelectable": "Diese Gruppe kann hier nicht (mehr) gewählt werden.",
+        "limit": "Du hast schon {{max}} dieser Gruppen. Verlasse zuerst eine.",
+        "temporary": "Diese Gruppe läuft von selbst ab und lässt sich hier nicht entfernen.",
+        "power": "Diese Gruppe kann gerade nicht vergeben werden. Bitte wende dich an einen Admin.",
+        "tooFast": "Zu viele Änderungen: höchstens {{max}} pro Minute. Bitte warte kurz."
+      }
     }
   },
   "pages": {
     "portalSettings": {
+      "unknownGroup": "Gruppe #{{id}} (nicht mehr auf dem Server)",
+      "hosting": {
+        "title": "Für alle erreichbar",
+        "public": "Jeder, der die Adresse dieses Managers erreicht, kann das Portal und seine Anmeldeseite öffnen. Die Anmeldeseite listet nur die virtuellen Server, deren Portal an ist.",
+        "proxy": "Die Anmelde-Limits zählen pro Besucheradresse. Hinter einem Reverse-Proxy muss TRUST_PROXY zu deinem Aufbau passen (prüfen unter Einstellungen → Netzwerk), sonst teilen sich alle Nutzer ein Limit und sperren sich gegenseitig aus.",
+        "private": "Soll die Admin-Oberfläche nicht aus dem Internet erreichbar sein, kann der Proxy nach außen nur das Portal durchlassen.",
+        "wiki": "Wie, steht im Wiki"
+      },
+      "legal": {
+        "title": "Links für deine Nutzer",
+        "hint": "Optional. Erscheinen unten auf jeder Portal-Seite, zum Beispiel deine Datenschutzerklärung und dein Impressum.",
+        "privacy": "Datenschutzerklärung (Adresse)",
+        "imprint": "Impressum (Adresse)",
+        "invalid": "Gib eine vollständige Adresse ein, die mit https:// oder http:// beginnt."
+      },
+      "features": {
+        "title": "Funktionen",
+        "hint": "Welche Funktionen des Portals an sind und für wen. Neue Funktionen starten ausgeschaltet.",
+        "alwaysOn": "Immer an",
+        "on": "An",
+        "groupsHint": "Nur für Mitglieder der angehakten Servergruppen. Nichts angehakt = alle, die sich anmelden dürfen.",
+        "more": "Weitere Funktionen erscheinen hier, sobald es sie gibt."
+      },
       "intro": "Ein optionaler Bereich für normale TeamSpeak-Nutzer, getrennt von dieser Admin-Oberfläche. Ein Nutzer meldet sich mit seiner TeamSpeak-Identität an: Das Portal schickt einen einmaligen Code als Privatnachricht an jede Verbindung dieser Identität, der Nutzer muss also online sein. Angemeldete Nutzer sehen nur ihre eigenen Daten und erreichen die Admin-Oberfläche nie.",
       "settingsTitle": "Einstellungen für diesen virtuellen Server",
       "enabled": "Portal an",
@@ -211,7 +279,22 @@
       "unlink": "Verknüpfung lösen",
       "unlinkTitle": "Verknüpfung lösen?",
       "unlinkDescription": "{{nickname}} wird sofort aus dem Portal abgemeldet. Mit einem neuen Code ist eine neue Verknüpfung möglich, solange das Portal die Identität zulässt.",
-      "unlinked": "Verknüpfung gelöst"
+      "unlinked": "Verknüpfung gelöst",
+      "groupSelection": {
+        "title": "Wählbare Gruppen",
+        "hint": "Hake die Server-Gruppen an, die sich Nutzer selbst geben und wieder nehmen dürfen. Die Standard-Gruppe und geschützte Gruppen sind nie wählbar.",
+        "checkFailed": "Die Server-Gruppen konnten nicht von TeamSpeak gelesen werden.",
+        "blocked": {
+          "default": "Die Standard-Gruppe dieses virtuellen Servers: nie wählbar.",
+          "protected": "Eine geschützte Gruppe: nie wählbar."
+        },
+        "tooPowerful": "Der Verbindung, die die Gruppen vergibt, fehlt die Power für diese Gruppe (i_group_member_add_power / i_group_member_remove_power); TeamSpeak würde sie ablehnen.",
+        "rights_one": "Achtung: Diese Gruppe vergibt ein Recht ({{list}}).",
+        "rights_other": "Achtung: Diese Gruppe vergibt {{count}} Rechte ({{list}}).",
+        "max": "Höchstens pro Nutzer",
+        "maxHint": "Wie viele dieser Gruppen ein Nutzer gleichzeitig haben darf. 0 = keine Grenze.",
+        "maxInvalid": "Eine ganze Zahl von 0 bis {{max}}."
+      }
     },
     "noServerSelected": "Kein Server ausgewählt",
     "bans": {
