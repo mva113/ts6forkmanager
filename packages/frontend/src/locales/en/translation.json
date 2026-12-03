@@ -151,7 +151,8 @@
       "advancedSettings": "Advanced Settings",
       "musicRequestHistory": "Music Request History",
       "botFlows": "Bot Flows",
-      "musicBots": "Music Bots"
+      "musicBots": "Music Bots",
+      "rankSystem": "Rank System"
     }
   },
   "layout": {},
@@ -169,6 +170,10 @@
       "groups": {
         "name": "Groups",
         "description": "Give yourself the server groups the admin made selectable, and take them away again."
+      },
+      "rank": {
+        "name": "Rank",
+        "description": "Users see their own active time, their tier and how far it is to the next one; optionally the top 10."
       }
     },
     "privacy": {
@@ -230,6 +235,22 @@
         "power": "This group cannot be given right now. Please ask an admin.",
         "tooFast": "Too many changes: at most {{max}} per minute. Please wait a moment."
       }
+    },
+    "rank": {
+      "notRunning": "Time is not being counted on this server right now.",
+      "excluded": "Your server groups are not part of the ranking.",
+      "ownTitle": "Your time",
+      "hours": "{{hours}} h",
+      "tier": "Your rank: {{name}}",
+      "noTier": "No rank yet",
+      "place": "place {{place}}",
+      "progressLabel": "Progress to {{name}}",
+      "next": "{{hours}} h to {{name}}",
+      "top": "You have reached the highest rank.",
+      "howCounted": "Only active time counts: time while you are idle for long, muted or away may not count on this server.",
+      "leaderboard": "Top 10",
+      "leaderboardEmpty": "Nobody has counted time yet.",
+      "you": "you"
     }
   },
   "pages": {
@@ -294,6 +315,10 @@
         "max": "At most per user",
         "maxHint": "How many of these groups one user may hold at once. 0 = no limit.",
         "maxInvalid": "A whole number from 0 to {{max}}."
+      },
+      "rank": {
+        "leaderboard": "Show the top 10",
+        "leaderboardHint": "Everyone who may open this function then sees the nicknames, hours and places of the 10 clients with the most time. Mention it in your privacy policy."
       }
     },
     "noServerSelected": "No server selected",
@@ -376,6 +401,9 @@
       "approvedBy": "Approved by {{user}} on {{date}}",
       "approved": "Approved",
       "approvalRequired": "This imported flow needs an admin's approval: an admin has to switch it on.",
+      "confirmDeletesTitle": "Switch on a flow that deletes?",
+      "confirmDeletesDescription": "This flow has an Inactive Channels or Inactive Clients node with dry run off: it deletes channels or client database entries for real, up to 50 per run. Deleted entries cannot be restored, except from a backup.",
+      "confirmDeletesConfirm": "Switch on",
       "editFlow": "Edit Flow",
       "newBotFlow": "New Bot Flow",
       "namePlaceholder": "My Automation",
@@ -1558,7 +1586,8 @@
       "cleanupNothing": "The manager had no settings stored for this server.",
       "cleanupWidgets": "These embed widgets still point to the deleted server and show an error until you edit or delete them: {{names}}",
       "cleanupHistory": "History (change log, statistics, connection journal, raid incidents, support cases) stays until its retention ends.",
-      "cleanupFailed": "The server is deleted, but cleaning up the manager's data for it failed: {{reason}}"
+      "cleanupFailed": "The server is deleted, but cleaning up the manager's data for it failed: {{reason}}",
+      "cleanupRanks": "Rank system switched off (the counted times stay)"
     },
     "snapshotCompare": {
       "title": "Snapshot comparison",
@@ -2469,7 +2498,8 @@
             "messages_manage": "Offline messages",
             "vserver_edit": "Virtual server settings, server message",
             "music_manage": "Music bots",
-            "bots_manage": "Bot flows"
+            "bots_manage": "Bot flows",
+            "ranks_manage": "Rank system"
           }
         },
         "editUserTitle": "Edit User"
@@ -3761,7 +3791,8 @@
           "blocked": "Would be blocked: {{reason}}",
           "voice": "Would tell a music bot: {{action}}",
           "variable": "Variable {{name}}: \"{{from}}\" → \"{{to}}\"",
-          "delay": "Would wait {{seconds}} s (the test does not wait)"
+          "delay": "Would wait {{seconds}} s (the test does not wait)",
+          "rankTime": "Would give {{hours}} h rank time to database ID {{cldbid}}"
         },
         "note": {
           "animationManagedByEngine": "Animated Channel runs on its own timer once the flow is on; the test does not start it.",
@@ -3874,7 +3905,13 @@
         "action_generateCode": "Generate Code",
         "action_countOnlineInGroups": "Count Online in Groups",
         "action_listMembership": "List Add/Remove",
-        "trigger_recording": "Recording Started/Stopped"
+        "trigger_recording": "Recording Started/Stopped",
+        "action_exclusiveGroups": "Exclusive Groups",
+        "action_serverName": "Set Server Name",
+        "action_inactiveChannels": "Inactive Channels",
+        "action_inactiveClients": "Inactive Clients",
+        "action_channelPool": "Channel Pool",
+        "action_rankBonus": "Give Rank Time"
       },
       "categories": {
         "triggers": "Triggers",
@@ -3911,6 +3948,7 @@
       "dontShowAgain": "Don't show this when opening a flow",
       "gotIt": "Got it",
       "flowSaved": "Flow saved",
+      "confirmDeletesSave": "Save anyway",
       "approvalRevoked": "Flow saved. This imported flow now does something else, so its approval was withdrawn and it was switched off; an admin has to switch it on again.",
       "templateConfig": "Configure template",
       "needsSshHint": "Needs an SSH login on the server connection",
@@ -4049,7 +4087,15 @@
         },
         "actionAfkMover": {
           "afkChannelIdLabel": "AFK Channel ID",
-          "exemptChannelIdsLabel": "Exempt Channel IDs (comma-separated)"
+          "exemptChannelIdsLabel": "Exempt Channel IDs (comma-separated)",
+          "mutedOnlyLabel": "Only muted clients",
+          "mutedOnlyOptions": {
+            "off": "No, everyone idle long enough",
+            "any": "Microphone or speakers muted",
+            "input": "Microphone muted",
+            "output": "Speakers muted"
+          },
+          "mutedOnlyHint": "Muting resets TeamSpeak's idle time, so the idle threshold then counts from the moment the client muted."
         },
         "actionIdleKicker": {
           "kickReasonLabel": "Kick Reason",
@@ -4154,7 +4200,49 @@
         },
         "actionCountOnlineInGroups": {
           "groupIdsLabel": "Server Group IDs (comma-separated)",
-          "excludeChannelIdsLabel": "AFK / excluded channel IDs (comma-separated, optional)"
+          "excludeChannelIdsLabel": "AFK / excluded channel IDs (comma-separated, optional)",
+          "storeNamesAsLabel": "Store names as (optional)",
+          "storeNamesAsHint": "Nicknames of the counted clients, sorted, one per line - empty when nobody:",
+          "skipAwayLabel": "Do not count clients marked away"
+        },
+        "actionExclusiveGroups": {
+          "groupIdsLabel": "Server group IDs, highest priority first",
+          "groupIdsHint": "A client in more than one of these keeps the first listed and loses the others - offline members too. At most 100 removals per run; every removal is logged.",
+          "onlyTriggeringClientLabel": "Only the client of the event (e.g. on connect)"
+        },
+        "actionChannelPool": {
+          "nameTemplateLabel": "Channel name",
+          "nameTemplateHint": "{n} becomes the number (1, 2, 3 …). Only sub-channels with a name like this belong to the pool; other channels under the parent are left alone. At most 40 characters.",
+          "minFreeLabel": "Keep free",
+          "maxChannelsLabel": "At most",
+          "channelKindLabel": "Channel type",
+          "kindSemi": "Semi-permanent (gone after a server restart, then created again)",
+          "kindPermanent": "Permanent",
+          "maxClientsLabel": "Clients per channel (0 = no limit)",
+          "removeExtraLabel": "Remove extra empty channels",
+          "hint": "Creates the lowest free numbers until enough channels are empty, and removes empty ones beyond that, highest numbers first. At most 50 channels per pool, at most 10 kept free."
+        },
+        "actionInactiveChannels": {
+          "parentChannelIdsLabel": "Parent channels (IDs, comma-separated)",
+          "parentChannelIdsHint": "Only their direct sub-channels are looked at. A sub-channel with channels of its own is never deleted.",
+          "inactiveDaysLabel": "Unused for at least (days)",
+          "protectedChannelIdsLabel": "Never delete (channel IDs)",
+          "includePermanentLabel": "Permanent channels too",
+          "hint": "Otherwise only semi-permanent channels. The last use per channel is kept in the flow's storage, because TeamSpeak counts empty time only since the server started. At most 50 per run."
+        },
+        "actionInactiveClients": {
+          "inactiveDaysLabel": "Not connected for at least (days)",
+          "exemptGroupIdsLabel": "Never delete members of (server group IDs)",
+          "hint": "Deletes the client's entry in TeamSpeak's database (groups, permissions, avatar go with it). Online clients and serveradmin are never touched. At most 50 per run."
+        },
+        "inactiveCleanup": {
+          "dryRunLabel": "Dry run (only list)",
+          "dryRunOnHint": "Writes into the execution log what it would delete; nothing is deleted.",
+          "dryRunOffHint": "Deletes for real. Switching on a flow like this, or saving it while it runs, asks once more."
+        },
+        "actionServerName": {
+          "nameLabel": "Server name",
+          "nameHint": "Placeholders allowed. Cut to 64 characters (TeamSpeak's limit); an unchanged name is not written again."
         },
         "actionListMembership": {
           "listNameLabel": "List Name",
@@ -4179,6 +4267,15 @@
           "excludeChannelsLabel": "Ignore channels (IDs)",
           "excludeHint": "Comma-separated IDs. A client in one of these server groups or channels does not start the flow. Empty = every client in every channel.",
           "triggerHint": "Watches TeamSpeak's built-in recording of every voice client on this virtual server. TeamSpeak sends no event for it, so the client list is read every few seconds (interval on the Bot Flows page); needs no SSH. A client already recording when the flow is switched on or the backend starts counts once. Recording with other software cannot be detected. The event carries:"
+        },
+        "actionRankBonus": {
+          "intro": "Gives a client time in the rank system (negative hours take time away, never below 0). Only while the rank system runs on this virtual server; positive hours count against its daily bonus limit. The tier group follows at once.",
+          "clientLabel": "Client database ID",
+          "clientHint": "Empty = the client of the event ({{placeholder}}).",
+          "hoursLabel": "Hours",
+          "hoursHint": "For example 0.5 or -1; placeholders allowed.",
+          "reasonLabel": "Reason",
+          "reasonPlaceholder": "Event participation"
         }
       },
       "paletteButton": "Nodes",
@@ -4893,6 +4990,163 @@
         "openByDefaultHint": "Leave everything unchecked to allow everyone (this command's default). Otherwise only the checked groups (and any admin bypass group above) may use it.",
         "restrictedHint": "This command is unusable by anyone until at least one group is checked here - leaving it unchecked is the same as not enabling it yet. Only the checked groups (and any admin bypass group above) may use it."
       }
+    },
+    "ranks": {
+      "on": "On",
+      "off": "Off",
+      "loadError": "The rank system could not be loaded",
+      "retry": "Try again",
+      "statusTitle": "How it counts",
+      "intro": "The manager reads the client list of this virtual server at a fixed interval and adds the time to every client who is active at that moment. Whoever reaches a tier gets its server group.",
+      "onlyWhileRunning": "Only time while the manager is running counts: while it is stopped or cannot reach the server, nobody collects time.",
+      "lastTick": "last read {{time}}",
+      "lastError": "The client list could not be read ({{time}}): {{note}}. Nothing is counted until it works again.",
+      "groupError": "TeamSpeak refused the group {{group}}: {{note}}. It is not tried again until the settings are saved.",
+      "oldFlows": {
+        "title": "Old rank flows",
+        "intro": "These bot flows count online time with the Rank Check node. Their times can be taken over once; the flows are switched off in the same step, because next to the rank system they would hand out the groups it takes away.",
+        "running": "running",
+        "stopped": "off",
+        "nothingToTake": "counts the age of the identity, nothing to take over",
+        "button": "Take over times and switch flows off...",
+        "clients_one": "{{count}} client with a time",
+        "clients_other": "{{count}} clients with a time"
+      },
+      "import": {
+        "title": "Take over the times of the old rank flows",
+        "description": "Per client the highest time of all these flows is taken. A client keeps the rank system's time if that is higher, so running this twice adds nothing.",
+        "loading": "Reading the flows...",
+        "summary": "{{changes}} of {{total}} clients get a higher time.",
+        "notes": "The old times are connected time: they include idle, muted and away time, and a client connected twice at once was counted twice. They count as active time from now on.",
+        "client": "Client (database ID)",
+        "old": "Flows",
+        "current": "Rank system now",
+        "several": "(in several flows)",
+        "more": "and {{count}} more",
+        "confirm": "Take over",
+        "done": "Times taken over: {{count}} clients, {{flows}} flows switched off",
+        "flowsOff_one": "{{count}} running flow is switched off.",
+        "flowsOff_other": "{{count}} running flows are switched off."
+      },
+      "settingsTitle": "Settings",
+      "enabled": "Rank system switched on",
+      "tiers": {
+        "title": "Tiers",
+        "hint": "From this many hours of (weighted) active time on, a client gets the group. The default group and protected groups cannot be tier groups.",
+        "hours": "Hours",
+        "group": "Server group",
+        "add": "Add tier"
+      },
+      "removeLowerTiers": "Take away the groups of lower tiers",
+      "removeLowerTiersHint": "One tier group at a time. A higher tier group given by hand and running temporary memberships are never taken away.",
+      "active": {
+        "title": "What counts as active",
+        "hint": "Query clients never count.",
+        "idle": "Not counted after a while without activity",
+        "idleHint": "TeamSpeak resets the idle time when a client speaks, writes in a chat or changes its status. Someone who only listens becomes idle too.",
+        "idleMinutes": "Idle limit (minutes)",
+        "muted": "Muted clients (microphone or speakers) do not count",
+        "away": "Clients marked away do not count",
+        "interval": "Read every (seconds)"
+      },
+      "multipliers": {
+        "title": "Multipliers",
+        "hint": "Members of these groups collect time faster (2 = twice as fast) or slower (0.5). The highest factor among a client's groups counts; without one it is 1. Tier groups cannot have a factor.",
+        "factor": "Factor",
+        "add": "Add multiplier"
+      },
+      "exclude": {
+        "title": "Excluded groups",
+        "hint": "Members of these groups never collect time and never get a tier group (for example bots or admins)."
+      },
+      "decay": {
+        "title": "Losing a rank",
+        "switch": "Drop one tier after a long inactivity",
+        "hint": "After this many days without active time the time goes down to the start of the tier below, and the group changes with it. Every further period of the same length drops one more tier.",
+        "days": "Days without active time"
+      },
+      "remove": "Remove",
+      "pickGroup": "Choose a group",
+      "unknownGroup": "Unknown group #{{id}}",
+      "invalid": "Not saved yet: pick a group or channel in every row and check the numbers (hours 0 or more and different per tier, group factor 0.1-10, channel factor 0-10, read every 30-3600 seconds, bonus hours 0-1000, a streak needs its hours; a tier group cannot be excluded or have a factor).",
+      "save": "Save",
+      "cancel": "Discard changes",
+      "saved": "Rank system saved",
+      "errors": {
+        "oldFlowsActive": "An old rank flow is still running on this virtual server. Take its times over (which switches it off) or switch it off before switching the rank system on.",
+        "badTierGroup": "A tier group cannot be used: {{reason}}"
+      },
+      "blockReasons": {
+        "missing": "it is not a regular server group (any more)",
+        "default": "it is the default group",
+        "protected": "it is a protected group"
+      },
+      "members_one": "{{count}} client with counted time",
+      "members_other": "{{count}} clients with counted time",
+      "ranking": {
+        "title": "Ranking",
+        "search": "Search nickname, database ID or unique ID",
+        "empty": "Nobody has counted time yet.",
+        "noMatch": "No client matches the search.",
+        "place": "Place",
+        "client": "Client",
+        "hours": "Time",
+        "activeHours": "{{hours}} h active time without group factors",
+        "tier": "Tier",
+        "progress": "To the next tier",
+        "progressLabel": "{{percent}} % of the way to {{name}}",
+        "toNext": "{{hours}} h to {{name}}",
+        "top": "highest tier",
+        "lastActive": "Last active",
+        "correct": "Correct",
+        "correctFor": "Correct the time of {{name}}",
+        "prev": "Previous",
+        "next": "Next",
+        "pageOf": "Page {{page}} of {{pages}}",
+        "offNote": "The rank system is off: corrections change the time, the groups follow once it is switched on."
+      },
+      "adjust": {
+        "title": "Correct the time of {{name}}",
+        "description": "Now {{hours}} h. The change and its reason go to the change log, and the client's tier group follows at once - also downwards.",
+        "mode": "Correction",
+        "add": "Add or take away hours",
+        "set": "Set to hours",
+        "addHint": "A negative number takes time away; the time never goes below 0.",
+        "setHint": "The time becomes exactly this many hours.",
+        "reason": "Reason (required)",
+        "reasonHint": "At least {{min}} characters, kept with the change.",
+        "after": "Afterwards: {{hours}} h",
+        "history": "Earlier changes",
+        "noHistory": "None yet.",
+        "confirm": "Save correction",
+        "saved": "{{name}} now has {{hours}} h",
+        "groupError": "The time is saved, but the groups could not be changed right now: {{note}}",
+        "sources": {
+          "manual": "correction",
+          "flow-import": "taken over from flows",
+          "decay": "rank loss",
+          "identity-changed": "other identity on this ID",
+          "bonus": "bonus"
+        }
+      },
+      "bonus": {
+        "title": "Bonus rules",
+        "intro": "Extra time on top of the counted active time. Every bonus is kept in the client's history.",
+        "daily": "Daily bonus",
+        "dailyHint": "The first time a client is seen active on a day (by the manager's time zone), it gets these hours once.",
+        "streak": "Streak bonus",
+        "streakHint": "Every time a client has been active this many days in a row, it gets these hours. A day without active time starts the count again.",
+        "streakDays": "Days in a row",
+        "cap": "Bonus limit per client and day (hours)",
+        "capHint": "Daily bonus, streak bonus and the flow node Give Rank Time together; more is cut off. 0 = no limit.",
+        "channels": "Channel factors",
+        "channelsHint": "Active time in these channels counts faster (2 = twice as fast) or slower, 0 = not at all. Multiplied with the factor of the client's groups.",
+        "channel": "Channel",
+        "pickChannel": "Choose a channel",
+        "unknownChannel": "Unknown channel #{{id}}",
+        "addChannel": "Add channel factor",
+        "flowNote": "For any other bonus - joining an event, a webhook from your website, a penalty - use the bot-flow node Give Rank Time."
+      }
     }
   },
   "components": {
@@ -5564,6 +5818,13 @@
   "data": {
     "botTemplates": {
       "examplePlaceholder": "e.g. {{value}}",
+      "cleanupMode": {
+        "label": "Mode",
+        "options": [
+          "Dry run: only list in the execution log",
+          "Delete"
+        ]
+      },
       "categories": {
         "infoChannels": {
           "label": "Info Channels",
@@ -5844,7 +6105,7 @@
         },
         "autoRank": {
           "name": "Auto-Rank",
-          "description": "Automatically assigns server groups based on cumulative online time.",
+          "description": "Assigns server groups by online time, counted inside this flow. The Rank System page counts only active time (not idle, muted or away), weights it by server group and can take over this flow's times.",
           "fields": {
             "ranks": {
               "label": "Ranks (JSON)"
@@ -6032,6 +6293,303 @@
             },
             "excludeChannelIds": {
               "label": "Allowed to record: channels (IDs, comma-separated)"
+            }
+          }
+        },
+        "autoMoveOnConnect": {
+          "name": "Auto Move on Connect",
+          "description": "Moves clients into a channel when they connect, depending on their server group. Up to three rules, the first matching rule wins.",
+          "fields": {
+            "groupIds": {
+              "label": "Rule {{n}}: server groups (IDs, comma-separated)"
+            },
+            "channelId": {
+              "label": "Rule {{n}}: move into channel (ID)"
+            },
+            "onlyFromChannelId": {
+              "label": "Only when they arrive in this channel (ID)",
+              "placeholder": "empty = always, e.g. the default channel"
+            },
+            "message": {
+              "label": "Message to the moved client (empty = none)"
+            }
+          }
+        },
+        "groupNotify": {
+          "name": "Group Notify",
+          "description": "Pokes your team when a member of certain server groups connects, e.g. VIPs or new applicants. Writes every connect to the execution log.",
+          "variablesHint": [
+            "{{event.client_nickname}} — who connected",
+            "{{event.client_servergroups}} — their server groups",
+            "{{event.client_unique_identifier}} — their unique ID"
+          ],
+          "fields": {
+            "watchGroupIds": {
+              "label": "Watch these server groups (IDs, comma-separated)"
+            },
+            "notifyGroupIds": {
+              "label": "Poke these server groups (IDs, comma-separated)"
+            },
+            "message": {
+              "label": "Poke text (max. 100 characters)"
+            }
+          }
+        },
+        "scheduledAnnouncements": {
+          "name": "Scheduled Announcements",
+          "description": "Sends messages to the server chat or a channel on a schedule, either one after another in rotation or all at once.",
+          "fields": {
+            "messages": {
+              "label": "Messages (one per line, max. 10)"
+            },
+            "schedule": {
+              "label": "When",
+              "options": [
+                "Every 15 minutes",
+                "Every 30 minutes",
+                "Every hour",
+                "Every 2 hours",
+                "Every 6 hours",
+                "Daily at 20:00"
+              ]
+            },
+            "mode": {
+              "label": "Per run",
+              "options": [
+                "Next message (rotation)",
+                "All messages"
+              ]
+            },
+            "target": {
+              "label": "Send to",
+              "options": [
+                "Server chat",
+                "A channel's chat"
+              ]
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            }
+          }
+        },
+        "stickyChannel": {
+          "name": "Sticky Channel",
+          "description": "Keeps members of certain server groups in one channel: whoever leaves it or connects elsewhere is moved back.",
+          "fields": {
+            "groupIds": {
+              "label": "Server groups to keep there (IDs, comma-separated)"
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            },
+            "message": {
+              "label": "Message after moving back (empty = none)"
+            }
+          }
+        },
+        "badChannelName": {
+          "name": "Bad Channel Name",
+          "description": "Checks channel names when a channel is created or renamed. Reports forbidden words to the log and your team; renaming or deleting the channel is optional.",
+          "variablesHint": [
+            "{{event.channel_name}} — the new channel name",
+            "{{event.cid}} — the channel ID",
+            "{{event.invokername}} — who created or renamed it"
+          ],
+          "fields": {
+            "badWords": {
+              "label": "Forbidden words (comma-separated, any part of the name)"
+            },
+            "action": {
+              "label": "Then",
+              "options": [
+                "Only report",
+                "Rename the channel",
+                "Delete the channel (clients in it go to the default channel)"
+              ]
+            },
+            "renameTo": {
+              "label": "New name (max. 40 characters, must be unique)"
+            },
+            "warnMessage": {
+              "label": "Message to whoever named it (empty = none)"
+            },
+            "notifyGroupIds": {
+              "label": "Poke these server groups (IDs, comma-separated)"
+            },
+            "notifyMessage": {
+              "label": "Message to the team"
+            }
+          }
+        },
+        "staffOnline": {
+          "name": "Staff Online",
+          "description": "Lists the members of your team groups who are online in a channel's description, once a minute; optionally the number in the channel name too.",
+          "fields": {
+            "groupIds": {
+              "label": "Team server groups (IDs, comma-separated)"
+            },
+            "channelId": {
+              "label": "Channel to show it in (ID)"
+            },
+            "skipAway": {
+              "label": "Clients marked away",
+              "options": [
+                "Do not list them",
+                "List them too"
+              ]
+            },
+            "excludeChannelIds": {
+              "label": "Do not list clients in these channels (IDs, e.g. AFK)"
+            },
+            "title": {
+              "label": "Heading"
+            },
+            "emptyText": {
+              "label": "Text when nobody is online"
+            },
+            "countInName": {
+              "label": "Number in the channel name",
+              "options": [
+                "No",
+                "Yes"
+              ]
+            },
+            "nameTemplate": {
+              "label": "Channel name (max. 40 characters)"
+            }
+          }
+        },
+        "dynamicServerName": {
+          "name": "Dynamic Server Name",
+          "description": "Keeps the server name up to date with placeholders, e.g. the number of clients online. Only the name is changed, and only when it differs.",
+          "variablesHint": [
+            "{{temp.onlineCount}} — clients online (without query logins)",
+            "{{time.time}} — the time, HH:MM"
+          ],
+          "fields": {
+            "nameTemplate": {
+              "label": "Server name (max. 64 characters)"
+            },
+            "schedule": {
+              "label": "Update",
+              "options": [
+                "Every minute",
+                "Every 5 minutes",
+                "Every 15 minutes"
+              ]
+            }
+          }
+        },
+        "muteMover": {
+          "name": "Mute Mover",
+          "description": "Moves clients who have been muted for a while into a channel, e.g. an AFK channel.",
+          "fields": {
+            "afkChannelId": {
+              "label": "Move into channel (ID)"
+            },
+            "mutedOnly": {
+              "label": "Muted",
+              "options": [
+                "Microphone or speakers",
+                "Microphone",
+                "Speakers"
+              ]
+            },
+            "idleThresholdSeconds": {
+              "label": "Muted for at least (seconds)"
+            }
+          }
+        },
+        "channelPool": {
+          "name": "Auto Channel Pool",
+          "description": "Keeps a number of free channels ready below a parent channel: once they fill up, the next one is created (Talk 1, Talk 2 …), and extra empty ones are removed again.",
+          "fields": {
+            "parentChannelId": {
+              "label": "Parent channel (ID)"
+            },
+            "nameTemplate": {
+              "label": "Channel name, {n} becomes the number"
+            },
+            "minFree": {
+              "label": "Free channels to keep (1-10)"
+            },
+            "maxChannels": {
+              "label": "At most this many channels (1-50)"
+            },
+            "channelKind": {
+              "label": "Channel type",
+              "options": [
+                "Semi-permanent",
+                "Permanent"
+              ]
+            },
+            "maxClients": {
+              "label": "Clients per channel (empty or 0 = no limit)"
+            },
+            "removeExtra": {
+              "label": "Remove extra empty channels",
+              "options": [
+                "Yes",
+                "No"
+              ]
+            }
+          }
+        },
+        "inactiveChannels": {
+          "name": "Inactive Channel Cleaner",
+          "description": "Deletes sub-channels of the parent channels you choose once nobody has used them for a number of days. Starts as a dry run that only lists them in the execution log.",
+          "fields": {
+            "parentChannelIds": {
+              "label": "Parent channels (IDs, comma-separated)"
+            },
+            "inactiveDays": {
+              "label": "Unused for at least (days)"
+            },
+            "protectedChannelIds": {
+              "label": "Never delete (channel IDs)"
+            },
+            "includePermanent": {
+              "label": "Permanent channels too",
+              "options": [
+                "No, only semi-permanent ones",
+                "Yes"
+              ]
+            }
+          }
+        },
+        "inactiveClients": {
+          "name": "Inactive Client Cleaner",
+          "description": "Deletes client database entries of clients who have not connected for a number of days, never members of the groups you name. Starts as a dry run that only lists them in the execution log.",
+          "fields": {
+            "inactiveDays": {
+              "label": "Not connected for at least (days)"
+            },
+            "exemptGroupIds": {
+              "label": "Never delete members of (server group IDs, e.g. your admin and staff groups)"
+            }
+          }
+        },
+        "exclusiveGroups": {
+          "name": "Exclusive Groups",
+          "description": "Server groups that exclude each other: whoever holds more than one keeps the first listed and loses the others. Checked on a schedule (offline members too) and when a client connects.",
+          "fields": {
+            "groupIds": {
+              "label": "Server groups (IDs, comma-separated), highest priority first"
+            },
+            "schedule": {
+              "label": "Check all members",
+              "options": [
+                "Every minute",
+                "Every 5 minutes",
+                "Every hour"
+              ]
+            },
+            "checkOnJoin": {
+              "label": "Also check on connect",
+              "options": [
+                "Yes",
+                "No"
+              ]
             }
           }
         }
