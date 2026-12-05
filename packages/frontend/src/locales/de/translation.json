@@ -310,11 +310,11 @@
           "protected": "Eine geschützte Gruppe: nie wählbar."
         },
         "tooPowerful": "Der Verbindung, die die Gruppen vergibt, fehlt die Power für diese Gruppe (i_group_member_add_power / i_group_member_remove_power); TeamSpeak würde sie ablehnen.",
-        "rights_one": "Achtung: Diese Gruppe vergibt ein Recht ({{list}}).",
-        "rights_other": "Achtung: Diese Gruppe vergibt {{count}} Rechte ({{list}}).",
         "max": "Höchstens pro Nutzer",
         "maxHint": "Wie viele dieser Gruppen ein Nutzer gleichzeitig haben darf. 0 = keine Grenze.",
-        "maxInvalid": "Eine ganze Zahl von 0 bis {{max}}."
+        "maxInvalid": "Eine ganze Zahl von 0 bis {{max}}.",
+        "rights_one": "Achtung: Diese Gruppe vergibt ein Recht ({{list}}).",
+        "rights_other": "Achtung: Diese Gruppe vergibt {{count}} Rechte ({{list}})."
       },
       "rank": {
         "leaderboard": "Top 10 anzeigen",
@@ -3779,7 +3779,9 @@
         "branch": {
           "true": "wahr",
           "false": "falsch",
-          "error": "Fehlerzweig"
+          "error": "Fehlerzweig",
+          "case": "Fall {{n}}",
+          "else": "sonst"
         },
         "conditionError": "Ausdruck fehlgeschlagen (zählt als falsch): {{error}}",
         "actionError": "Fehlgeschlagen: {{error}}",
@@ -3797,7 +3799,8 @@
         "note": {
           "animationManagedByEngine": "Animierter Kanal läuft mit eigenem Timer, sobald der Flow an ist; der Test startet ihn nicht.",
           "rankCheckCapped": "Der Test hat nur die ersten 20 Clients geprüft.",
-          "responseUnknown": "Die Antwort ist unbekannt (nicht gesendet); ihr Platzhalter bleibt leer."
+          "responseUnknown": "Die Antwort ist unbekannt (nicht gesendet); ihr Platzhalter bleibt leer.",
+          "retryNotRun": "Diesen Fehler würde ein echter Lauf erneut versuchen (Einstellung Wiederholen); der Test wartet nicht und wiederholt nicht."
         },
         "commands": {
           "clientkick": "kicken",
@@ -3827,6 +3830,8 @@
         "forced": "erzwungen",
         "forceTrue": "Als wahr testen",
         "forceFalse": "Als falsch testen",
+        "forceCase": "Als Fall {{n}} testen",
+        "forceElse": "Als sonst testen",
         "forceClear": "Ausdruck entscheiden lassen",
         "forcedReset": "Alle zurücksetzen",
         "animations": "Animierte Kanäle",
@@ -3898,6 +3903,7 @@
         "action_supportEnqueue": "In Warteschlange einreihen",
         "action_animatedChannel": "Animierter Channel",
         "condition": "Bedingung",
+        "switch": "Switch (Fälle)",
         "rateLimit": "Rate-Limit",
         "loop": "Schleife",
         "delay": "Verzögerung",
@@ -4171,6 +4177,18 @@
         "condition": {
           "expressionLabel": "Ausdruck",
           "expressionHint": "Wahr → grüner Ausgang, Falsch → roter Ausgang"
+        },
+        "retry": {
+          "label": "Bei vorübergehenden Fehlern wiederholen",
+          "off": "Aus (ein Versuch)",
+          "attempts": "Bis zu {{count}} Versuche",
+          "hint": "Versucht die Aktion nur nach einem Fehler erneut, der von selbst vergehen kann: keine Verbindung, Zeitüberschreitung, ein ausgelasteter Server (HTTP 408/429/502/503/504), TeamSpeaks Befehls-Flood-Grenze. Wartet 2 s, 4 s, 8 s, 16 s zwischen den Versuchen. Fehlende Rechte, ein Client oder Channel, den es nicht gibt, ein Bann (3329) oder ein falscher Parameter scheitern sofort. Nach dem letzten Versuch scheitert die Aktion wie sonst auch (am Fehlerausgang, falls verbunden, sonst endet der Lauf); temp.attempts enthält die Zahl der Versuche. Eine Anfrage mit Zeitüberschreitung kann trotzdem angekommen sein. Die Wartezeit übersteht keinen Neustart des Backends."
+        },
+        "switch": {
+          "caseLabel": "Fall {{n}} (Ausdruck)",
+          "addCase": "Fall hinzufügen",
+          "removeCase": "Fall {{n}} entfernen",
+          "hint": "Prüft die Fälle von oben nach unten und geht am Ausgang des ersten wahren weiter (case_1, case_2, ...); ist keiner wahr, an else. Ausdrücke wie im Bedingungs-Knoten; einer, der fehlschlägt, zählt als falsch. 2 bis 10 Fälle."
         },
         "rateLimit": {
           "keyLabel": "Zählen pro (optional)",
@@ -5089,8 +5107,6 @@
         "default": "sie ist die Standardgruppe",
         "protected": "sie ist eine geschützte Gruppe"
       },
-      "members_one": "{{count}} Client mit gezählter Zeit",
-      "members_other": "{{count}} Clients mit gezählter Zeit",
       "ranking": {
         "title": "Rangliste",
         "search": "Nickname, Datenbank-ID oder eindeutige ID suchen",
@@ -5154,7 +5170,9 @@
         "unknownChannel": "Unbekannter Channel #{{id}}",
         "addChannel": "Channel-Faktor hinzufügen",
         "flowNote": "Für jeden anderen Bonus - Teilnahme an einem Event, ein Webhook von deiner Website, eine Strafe - nimm den Bot-Flow-Knoten Rangzeit vergeben."
-      }
+      },
+      "members_one": "{{count}} Client mit gezählter Zeit",
+      "members_other": "{{count}} Clients mit gezählter Zeit"
     }
   },
   "components": {
