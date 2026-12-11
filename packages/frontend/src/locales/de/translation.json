@@ -152,7 +152,8 @@
       "musicRequestHistory": "Musikanfragen-Verlauf",
       "botFlows": "Bot-Flows",
       "musicBots": "Musik-Bots",
-      "rankSystem": "Rangsystem"
+      "rankSystem": "Rangsystem",
+      "flowApprovals": "Freigaben"
     }
   },
   "layout": {},
@@ -497,7 +498,9 @@
         "restoreDefaults": "Standard wiederherstellen",
         "unsaved": "Nicht gespeicherte Änderungen",
         "recordingPollLabel": "Aufnahme-Prüfung (Sekunden)",
-        "recordingPollHint": "Wie oft die Aufnahme-Trigger die Clientliste lesen: eine Abfrage pro virtuellem Server mit so einem Flow. {{min}}-{{max}} s."
+        "recordingPollHint": "Wie oft die Aufnahme-Trigger die Clientliste lesen: eine Abfrage pro virtuellem Server mit so einem Flow. {{min}}-{{max}} s.",
+        "versionsKeptLabel": "Aufbewahrte Versionen pro Flow",
+        "versionsKeptHint": "Ältere Versionen eines Flows werden bei seiner nächsten Speicherung gelöscht; ein kleinerer Wert löscht sie sofort für alle Flows. {{min}}-{{max}}."
       },
       "kindLabel": "Typ",
       "kindFlow": "Flow (läuft über seine Auslöser)",
@@ -505,6 +508,10 @@
       "subflowHint": "Ein Subflow hat keinen Auslöser und wird nie eingeschaltet: Flows desselben virtuellen Servers rufen ihn mit dem Knoten „Subflow aufrufen“ auf.",
       "subflowBadge": "Subflow v{{version}}",
       "subflowInUse": "Nicht gelöscht: Der Subflow wird noch aufgerufen von {{names}}.",
+      "approveSubflow": "Freigeben",
+      "subflowApproved": "Subflow freigegeben",
+      "subflowApprovalHint": "Importierter Subflow: Flows können ihn erst aufrufen, wenn ein Admin ihn freigegeben hat.",
+      "subflowNotApproved": "Nicht eingeschaltet: Diese importierten Subflows muss zuerst ein Admin freigeben: {{names}}",
       "querySecret_other": "{{count}} Aufrufe mit ?secret=",
       "querySecret_one": "{{count}} Aufruf mit ?secret=",
       "dropped_one": "{{count}} Auslösung verworfen (24 h)",
@@ -2607,7 +2614,8 @@
             "bots_manage": "Bot-Flows",
             "secrets_manage": "Secrets für Bot-Flows",
             "ranks_manage": "Rangsystem",
-            "telegram_use": "Telegram-Bot nutzen"
+            "telegram_use": "Telegram-Bot nutzen",
+            "bots_approve": "Flow-Aktionen freigeben"
           }
         },
         "editUserTitle": "Benutzer bearbeiten"
@@ -3005,7 +3013,8 @@
         "empty-segment": "Der Pfad enthält einen leeren Ordnernamen.",
         "dot-segment": "\".\" und \"..\" sind keine gültigen Namen.",
         "name-too-long": "Der Name ist zu lang (höchstens 255 Bytes).",
-        "path-too-long": "Der Pfad ist zu lang."
+        "path-too-long": "Der Pfad ist zu lang.",
+        "windows-name": "TeamSpeak 6 erlaubt diesen Namen nicht: kein : * ? \" < > |, kein Punkt oder Leerzeichen am Ende und kein Gerätename wie CON, NUL, COM1 oder LPT1 (mit oder ohne Endung)."
       },
       "errors": {
         "network": "Der Server war nicht erreichbar, oder die Verbindung ist während der Übertragung abgebrochen.",
@@ -3013,7 +3022,7 @@
         "notFound": "Die Datei existiert nicht mehr.",
         "nonAscii": "Der TeamSpeak-Server hat diesen Dateinamen abgelehnt. Manche TS6-Server unter Linux können keine Namen mit Umlauten oder anderen Nicht-ASCII-Zeichen speichern - benenne die Datei um und versuche es erneut.",
         "io": "Der TeamSpeak-Server konnte die Datei nicht schreiben (Datei-Ein-/Ausgabefehler). Prüfe den freien Speicher und die Dateirechte auf dem Server.",
-        "invalidPath": "Der TeamSpeak-Server hat den Pfad abgelehnt (etwa weil der Ordner nicht existiert).",
+        "invalidPath": "Der TeamSpeak-Server hat den Pfad abgelehnt (etwa weil der Ordner nicht existiert oder TeamSpeak 6 den Namen nicht erlaubt).",
         "invalidName": "Der TeamSpeak-Server hat den Dateinamen abgelehnt.",
         "tooLarge": "Die Datei ist größer als die maximale Upload-Größe dieser App.",
         "tooLargeFor": "Die Datei ist größer als die maximale Upload-Größe ({{size}}).",
@@ -3883,12 +3892,14 @@
         "summary": "Schritte: {{steps}} · nicht ausgeführte Änderungen: {{writes}} · leere Platzhalter: {{empty}} · Lesezugriffe: {{reads}}",
         "steps": "Schritte",
         "stepTitle": "Zum Knoten {{label}} springen",
+        "inSubflow": "Subflow: {{name}}",
         "iteration": "Schleife #{{n}}",
         "branch": {
           "true": "wahr",
           "false": "falsch",
           "error": "Fehlerzweig",
           "case": "Fall {{n}}",
+          "exit": "Ausgang {{name}}",
           "else": "sonst"
         },
         "conditionError": "Ausdruck fehlgeschlagen (zählt als falsch): {{error}}",
@@ -3902,14 +3913,21 @@
           "voice": "Würde einem Musikbot sagen: {{action}}",
           "variable": "Variable {{name}}: „{{from}}“ → „{{to}}“",
           "delay": "Würde {{seconds}} s warten (der Test wartet nicht)",
-          "rankTime": "Würde Datenbank-ID {{cldbid}} {{hours}} h Rangzeit geben"
+          "rankTime": "Würde Datenbank-ID {{cldbid}} {{hours}} h Rangzeit geben",
+          "mock": {
+            "success": "Testantwort: {{status}}",
+            "httpError": "Testantwort: Fehlerstatus {{status}}",
+            "timeout": "Testantwort: Zeitüberschreitung",
+            "networkError": "Testantwort: keine Verbindung"
+          }
         },
         "note": {
           "animationManagedByEngine": "Animierter Kanal läuft mit eigenem Timer, sobald der Flow an ist; der Test startet ihn nicht.",
           "rankCheckCapped": "Der Test hat nur die ersten 20 Clients geprüft.",
           "responseUnknown": "Die Antwort ist unbekannt (nicht gesendet); ihr Platzhalter bleibt leer.",
           "debounceNotWaited": "Ein echter Lauf würde hier die Ruhezeit abwarten und nur weitergehen, wenn bis dahin kein anderer Lauf mit demselben Schlüssel kam; der Test geht sofort weiter, mit temp.debounceCount = 1.",
-          "retryNotRun": "Diesen Fehler würde ein echter Lauf erneut versuchen (Einstellung Wiederholen); der Test wartet nicht und wiederholt nicht."
+          "retryNotRun": "Diesen Fehler würde ein echter Lauf erneut versuchen (Einstellung Wiederholen); der Test wartet nicht und wiederholt nicht.",
+          "approvalSimulated": "Ein echter Lauf hält hier an und wartet, bis jemand in der Weboberfläche bestätigt oder ablehnt (Bot-Flows → Freigaben). Der Test geht weiter, als wäre bestätigt worden."
         },
         "commands": {
           "clientkick": "kicken",
@@ -3968,13 +3986,38 @@
           "failed": "Fehlgeschlagen",
           "dropped": "Verworfen",
           "interrupted": "Unterbrochen",
-          "cancelled": "Abgebrochen"
+          "cancelled": "Abgebrochen",
+          "awaiting_approval": "Wartet auf Freigabe"
         },
         "waitingUntil": "bis {{time}}",
         "droppedRow_one": "{{count}} {{trigger}}-Auslösung verworfen",
         "droppedRow_other": "{{count}} {{trigger}}-Auslösungen verworfen",
         "droppedDetail_one": "{{count}} Auslösung in dieser Minute wurde nicht ausgeführt: Der Flow lief bereits mit der Höchstzahl gleichzeitiger Ausführungen.",
         "droppedDetail_other": "{{count}} Auslösungen in dieser Minute wurden nicht ausgeführt: Der Flow lief bereits mit der Höchstzahl gleichzeitiger Ausführungen."
+      },
+      "versions": {
+        "button": "Versionen",
+        "title": "Versionshistorie",
+        "hint": "Jede Speicherung, die den Flow ändert, wird aufbewahrt. Eine Version wählen, um sie mit der aktuellen zu vergleichen, oder zwei, um diese zu vergleichen.",
+        "current": "aktuell",
+        "pickOne": "Eine Version wählen, um zu sehen, was sich seitdem geändert hat.",
+        "compareTitle": "Änderungen von {{from}} zu {{to}}",
+        "note": "Notiz",
+        "addNote": "Notiz hinzufügen",
+        "noteFailed": "Die Notiz konnte nicht gespeichert werden.",
+        "restore": "Version #{{id}} wiederherstellen",
+        "restoreTitle": "Version vom {{when}} wiederherstellen?",
+        "restoreDescription": "Sie wird als neue Version gespeichert, die neueren Versionen bleiben erhalten. Nicht gespeicherte Änderungen im Editor gehen verloren. Ein importierter Flow kann wie nach dem Speichern wieder eine Admin-Freigabe brauchen.",
+        "restoreConfirm": "Wiederherstellen",
+        "restored": "Version wiederhergestellt.",
+        "restoreFailed": "Die Version konnte nicht wiederhergestellt werden.",
+        "source": {
+          "initial": "Stand beim Update",
+          "create": "Angelegt",
+          "import": "Importiert",
+          "save": "Gespeichert",
+          "restore": "Wiederhergestellt aus"
+        }
       },
       "nodeLabels": {
         "trigger_event": "TS-Ereignis",
@@ -4031,7 +4074,8 @@
         "action_rankBonus": "Rangzeit vergeben",
         "subflow_start": "Subflow-Start",
         "subflow_exit": "Subflow-Ausgang",
-        "subflow_call": "Subflow aufrufen"
+        "subflow_call": "Subflow aufrufen",
+        "approval": "Freigabe einholen"
       },
       "categories": {
         "triggers": "Trigger",
@@ -4452,6 +4496,37 @@
           "storeAs": "Ergebnis speichern als (temp.*)",
           "timeout": "Zeitlimit (Sekunden)",
           "callHint": "Führt den Subflow in diesem Lauf aus und wartet auf ihn. Ein Ausgang pro Subflow-Ausgang; temp.{{storeAs}}.exit enthält den Namen des Ausgangs, temp.{{storeAs}}.<Name> seine Rückgabewerte. Der Fehlerausgang (temp.lastError) greift, wenn der Subflow fehlschlägt, das Zeitlimit überschreitet, fehlt oder tiefer als 5 verschachtelt ist; ohne ihn schlägt der Lauf fehl."
+        },
+        "testResponse": {
+          "label": "Testantwort (nur im Testmodus)",
+          "kind": {
+            "none": "Keine (Antwort bleibt unbekannt)",
+            "success": "Erfolg",
+            "httpError": "Fehlerstatus",
+            "timeout": "Zeitüberschreitung",
+            "networkError": "Keine Verbindung"
+          },
+          "status": "Statuscode",
+          "body": "Body (wird wie eine echte Antwort gespeichert)",
+          "hint": "Was der Test als Antwort der Adresse annimmt, um die folgenden Knoten und den Fehlerausgang zu testen. Wird mit dem Flow gespeichert; ein echter Lauf sendet immer die echte Anfrage, ein Vorlagen-Export lässt sie weg."
+        },
+        "approval": {
+          "out_approved": "bestätigt",
+          "out_rejected": "abgelehnt",
+          "out_expired": "abgelaufen",
+          "textLabel": "Text für den Freigebenden (optional)",
+          "textPlaceholder": "{{event.client_nickname}} kicken? Grund: {{temp.reason}}",
+          "timeoutLabel": "Höchstens warten (Minuten)",
+          "timeoutHint": "{{min}} bis {{max}} Minuten. Ohne Entscheidung bis dahin geht der Flow bei „abgelaufen“ weiter.",
+          "rolesLabel": "Wer darf entscheiden (optional)",
+          "rolesHint": "Nichts ausgewählt: alle mit dem Recht „Flow-Aktionen freigeben“. Der Admin darf immer. Eine ausgewählte Rolle braucht dieses Recht trotzdem.",
+          "notifyGroupsLabel": "Diese Server-Gruppen benachrichtigen (optional)",
+          "notifyGroupsHint": "Server-Gruppen-IDs, mit Komma getrennt. Ihre Mitglieder, die online sind, bekommen eine Nachricht, sobald die Freigabe angefragt wird.",
+          "notifyModeLabel": "Benachrichtigen per",
+          "notifyMessage": "Privatnachricht",
+          "notifyPoke": "Poke (höchstens 100 Zeichen)",
+          "hint": "Hält den Lauf an, bis jemand unter Bot-Flows → Freigaben bestätigt oder ablehnt oder die Zeit abläuft. Der wartende Lauf übersteht einen Backend-Neustart und zählt weder zum Laufzeitlimit noch zu den gleichzeitigen Ausführungen. Die kritische Aktion gehört an „bestätigt“. Nur erlaubt, wo sonst nichts vom Lauf mehr wartet: nicht in einer Schleife, nicht in einem Subflow, nicht hinter einem Knoten mit mehreren Verbindungen an einem Ausgang.",
+          "misplaced": "Gespeichert, aber diese Freigabe-Knoten stehen dort, wo ein Lauf nicht auf eine Entscheidung warten kann (in einer Schleife, in einem Subflow oder hinter einem Knoten mit mehreren Verbindungen an einem Ausgang): {{names}}. Ein solcher Lauf endet dort mit einem Fehler."
         }
       },
       "paletteButton": "Knoten",
@@ -5332,6 +5407,33 @@
       },
       "members_one": "{{count}} Client mit gezählter Zeit",
       "members_other": "{{count}} Clients mit gezählter Zeit"
+    },
+    "flowApprovals": {
+      "title": "Freigaben",
+      "intro": "Bot-Flows fragen hier vor einer kritischen Aktion nach. Bestätigen oder ablehnen; ohne Entscheidung geht der Flow nach Ablauf der Zeit bei „abgelaufen“ weiter.",
+      "until": "wartet bis {{time}}",
+      "asked": "Angefragt {{time}} · Auslöser: {{trigger}}",
+      "decided": "entschieden {{time}} von {{by}}",
+      "actions": "Was bei Bestätigung ausgeführt wird",
+      "eventData_one": "Daten des Auslösers ({{count}} Wert)",
+      "eventData_other": "Daten des Auslösers ({{count}} Werte)",
+      "approve": "Bestätigen",
+      "reject": "Ablehnen",
+      "otherRoles": "Dieser Flow lässt andere Rollen über diese Freigabe entscheiden.",
+      "noneTitle": "Nichts offen",
+      "noneDescription": "Gerade wartet kein Flow auf eine Freigabe.",
+      "recent": "Zuletzt entschieden",
+      "approvedToast": "Bestätigt - der Flow läuft weiter.",
+      "rejectedToast": "Abgelehnt - der Flow geht bei „abgelehnt“ weiter.",
+      "gone": "Jemand anderes hat diese Freigabe schon entschieden, oder sie ist abgelaufen.",
+      "flowOff": "Der Flow wurde inzwischen ausgeschaltet; sein Lauf wurde abgebrochen.",
+      "decideFailed": "Die Entscheidung konnte nicht gespeichert werden.",
+      "status": {
+        "approved": "Bestätigt",
+        "rejected": "Abgelehnt",
+        "expired": "Abgelaufen",
+        "cancelled": "Abgebrochen"
+      }
     }
   },
   "components": {
@@ -5452,7 +5554,11 @@
       "secretMapHint": "Ordne jedes einem Secret dieses virtuellen Servers zu. Bleibt eines offen, bleibt der Flow aus, bis ein Secret mit diesem Namen existiert.",
       "secretNotAssigned": "Nicht zugeordnet",
       "secretsUnassigned": "Noch nicht zugeordnet: {{names}}. Der Flow lässt sich einschalten, sobald diese Secrets auf der Secrets-Karte existieren.",
-      "exportSubflowsLater": "Subflows und Flows, die einen aufrufen, lassen sich noch nicht exportieren."
+      "isSubflow": "Diese Datei ist ein Subflow.",
+      "subflowsIncluded_one": "Bringt 1 Subflow mit: {{names}}",
+      "subflowsIncluded_other": "Bringt {{count}} Subflows mit: {{names}}",
+      "subflowsImported_one": "Mit importiert: 1 Subflow ({{names}}). Ein Admin gibt ihn auf der Seite Bot-Flows frei, bevor der Flow eingeschaltet werden kann.",
+      "subflowsImported_other": "Mit importiert: {{count}} Subflows ({{names}}). Ein Admin gibt jeden auf der Seite Bot-Flows frei, bevor der Flow eingeschaltet werden kann."
     },
     "onlineCountFilter": {
       "title": {

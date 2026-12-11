@@ -152,7 +152,8 @@
       "musicRequestHistory": "Music Request History",
       "botFlows": "Bot Flows",
       "musicBots": "Music Bots",
-      "rankSystem": "Rank System"
+      "rankSystem": "Rank System",
+      "flowApprovals": "Approvals"
     }
   },
   "layout": {},
@@ -497,7 +498,9 @@
         "restoreDefaults": "Restore defaults",
         "unsaved": "Unsaved changes",
         "recordingPollLabel": "Recording check (seconds)",
-        "recordingPollHint": "How often the recording triggers read the client list: one request per virtual server with such a flow. {{min}}-{{max}} s."
+        "recordingPollHint": "How often the recording triggers read the client list: one request per virtual server with such a flow. {{min}}-{{max}} s.",
+        "versionsKeptLabel": "Versions kept per flow",
+        "versionsKeptHint": "Older versions of a flow are deleted on its next save; lowering this deletes them for all flows at once. {{min}}-{{max}}."
       },
       "kindLabel": "Type",
       "kindFlow": "Flow (runs on its triggers)",
@@ -505,6 +508,10 @@
       "subflowHint": "A subflow has no trigger and is never switched on: flows of the same virtual server call it with the Call Subflow node.",
       "subflowBadge": "Subflow v{{version}}",
       "subflowInUse": "Not deleted: the subflow is still called by {{names}}.",
+      "approveSubflow": "Approve",
+      "subflowApproved": "Subflow approved",
+      "subflowApprovalHint": "Imported subflow: flows can call it only after an admin approved it.",
+      "subflowNotApproved": "Not switched on: an admin has to approve these imported subflows first: {{names}}",
       "querySecret_other": "{{count}} calls with ?secret=",
       "querySecret_one": "{{count}} call with ?secret=",
       "dropped_one": "{{count}} trigger dropped (24 h)",
@@ -2607,7 +2614,8 @@
             "bots_manage": "Bot flows",
             "secrets_manage": "Secrets for bot flows",
             "ranks_manage": "Rank system",
-            "telegram_use": "Use the Telegram bot"
+            "telegram_use": "Use the Telegram bot",
+            "bots_approve": "Approve flow actions"
           }
         },
         "editUserTitle": "Edit User"
@@ -3005,7 +3013,8 @@
         "empty-segment": "The path contains an empty folder name.",
         "dot-segment": "\".\" and \"..\" aren't valid names.",
         "name-too-long": "The name is too long (at most 255 bytes).",
-        "path-too-long": "The path is too long."
+        "path-too-long": "The path is too long.",
+        "windows-name": "TeamSpeak 6 does not allow this name: no : * ? \" < > |, no dot or space at the end, and no device name such as CON, NUL, COM1 or LPT1 (with or without an extension)."
       },
       "errors": {
         "network": "The server could not be reached, or the connection dropped during the transfer.",
@@ -3013,7 +3022,7 @@
         "notFound": "The file no longer exists.",
         "nonAscii": "The TeamSpeak server refused this file name. Some TS6 servers on Linux cannot store names with umlauts or other non-ASCII characters - rename the file and try again.",
         "io": "The TeamSpeak server could not write the file (file input/output error). Check the free space and the file permissions on the server.",
-        "invalidPath": "The TeamSpeak server rejected the path (for example because the folder does not exist).",
+        "invalidPath": "The TeamSpeak server rejected the path (for example because the folder does not exist, or because TeamSpeak 6 does not allow the name).",
         "invalidName": "The TeamSpeak server rejected the file name.",
         "tooLarge": "The file is larger than the maximum upload size of this app.",
         "tooLargeFor": "The file is larger than the maximum upload size ({{size}}).",
@@ -3883,12 +3892,14 @@
         "summary": "Steps: {{steps}} · changes not made: {{writes}} · empty placeholders: {{empty}} · reads: {{reads}}",
         "steps": "Steps",
         "stepTitle": "Go to node {{label}}",
+        "inSubflow": "Subflow: {{name}}",
         "iteration": "loop #{{n}}",
         "branch": {
           "true": "true",
           "false": "false",
           "error": "error branch",
           "case": "case {{n}}",
+          "exit": "exit {{name}}",
           "else": "else"
         },
         "conditionError": "Expression failed (counts as false): {{error}}",
@@ -3902,14 +3913,21 @@
           "voice": "Would tell a music bot: {{action}}",
           "variable": "Variable {{name}}: \"{{from}}\" → \"{{to}}\"",
           "delay": "Would wait {{seconds}} s (the test does not wait)",
-          "rankTime": "Would give {{hours}} h rank time to database ID {{cldbid}}"
+          "rankTime": "Would give {{hours}} h rank time to database ID {{cldbid}}",
+          "mock": {
+            "success": "Test response: {{status}}",
+            "httpError": "Test response: error status {{status}}",
+            "timeout": "Test response: timeout",
+            "networkError": "Test response: no connection"
+          }
         },
         "note": {
           "animationManagedByEngine": "Animated Channel runs on its own timer once the flow is on; the test does not start it.",
           "rankCheckCapped": "The test checked only the first 20 clients.",
           "responseUnknown": "The answer is unknown (not sent); its placeholder stays empty.",
           "debounceNotWaited": "A real run would wait here for the quiet time and go on only if no other run with the same key came meanwhile; the test goes on at once with temp.debounceCount = 1.",
-          "retryNotRun": "This error is one a real run would try again (Retry setting); the test does not wait or retry."
+          "retryNotRun": "This error is one a real run would try again (Retry setting); the test does not wait or retry.",
+          "approvalSimulated": "A real run would stop here and wait for someone to approve or reject in the web interface (Bot Flows → Approvals). The test goes on as if it had been approved."
         },
         "commands": {
           "clientkick": "kick",
@@ -3968,13 +3986,38 @@
           "failed": "Failed",
           "dropped": "Dropped",
           "interrupted": "Interrupted",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "awaiting_approval": "Awaiting approval"
         },
         "waitingUntil": "until {{time}}",
         "droppedRow_one": "{{count}} {{trigger}} trigger dropped",
         "droppedRow_other": "{{count}} {{trigger}} triggers dropped",
         "droppedDetail_one": "{{count}} trigger in this minute did not run: the flow was already running its maximum number of concurrent executions.",
         "droppedDetail_other": "{{count}} triggers in this minute did not run: the flow was already running its maximum number of concurrent executions."
+      },
+      "versions": {
+        "button": "Versions",
+        "title": "Version history",
+        "hint": "Every save that changes the flow is kept. Pick one version to compare it with the current one, or two to compare them.",
+        "current": "current",
+        "pickOne": "Pick a version to see what changed since then.",
+        "compareTitle": "Changes from {{from}} to {{to}}",
+        "note": "Note",
+        "addNote": "Add a note",
+        "noteFailed": "The note could not be saved.",
+        "restore": "Restore version #{{id}}",
+        "restoreTitle": "Restore the version from {{when}}?",
+        "restoreDescription": "It is saved as a new version; the newer versions stay. Unsaved changes in the editor are discarded. An imported flow may need an admin approval again, just like after a save.",
+        "restoreConfirm": "Restore",
+        "restored": "Version restored.",
+        "restoreFailed": "The version could not be restored.",
+        "source": {
+          "initial": "State at the update",
+          "create": "Created",
+          "import": "Imported",
+          "save": "Saved",
+          "restore": "Restored from"
+        }
       },
       "nodeLabels": {
         "trigger_event": "TS Event",
@@ -4031,7 +4074,8 @@
         "action_rankBonus": "Give Rank Time",
         "subflow_start": "Subflow Start",
         "subflow_exit": "Subflow Exit",
-        "subflow_call": "Call Subflow"
+        "subflow_call": "Call Subflow",
+        "approval": "Ask for approval"
       },
       "categories": {
         "triggers": "Triggers",
@@ -4452,6 +4496,37 @@
           "storeAs": "Store results as (temp.*)",
           "timeout": "Time limit (seconds)",
           "callHint": "Runs the subflow inside this execution and waits for it. One output per exit; temp.{{storeAs}}.exit holds the exit's name, temp.{{storeAs}}.<name> its return values. The error output (temp.lastError) is taken when the subflow fails, runs past the time limit, is missing or nests more than 5 deep; without it the execution fails."
+        },
+        "testResponse": {
+          "label": "Test response (test mode only)",
+          "kind": {
+            "none": "None (answer stays unknown)",
+            "success": "Success",
+            "httpError": "Error status",
+            "timeout": "Timeout",
+            "networkError": "No connection"
+          },
+          "status": "Status code",
+          "body": "Body (stored like a real answer)",
+          "hint": "What the test pretends the address answered, to try the next nodes and the error output. Saved with the flow; a real run always sends the request, and a template export leaves it out."
+        },
+        "approval": {
+          "out_approved": "approved",
+          "out_rejected": "rejected",
+          "out_expired": "expired",
+          "textLabel": "Text for whoever decides (optional)",
+          "textPlaceholder": "Kick {{event.client_nickname}}? Reason: {{temp.reason}}",
+          "timeoutLabel": "Wait at most (minutes)",
+          "timeoutHint": "{{min}} to {{max}} minutes. Without a decision by then, the flow goes on at \"expired\".",
+          "rolesLabel": "Who may decide (optional)",
+          "rolesHint": "Nothing selected: everyone with the permission \"Approve flow actions\". The admin may always decide. A selected role still needs that permission.",
+          "notifyGroupsLabel": "Tell these server groups (optional)",
+          "notifyGroupsHint": "Server group IDs, separated by commas. Their members who are online get a message when the approval is asked.",
+          "notifyModeLabel": "Tell them by",
+          "notifyMessage": "Private message",
+          "notifyPoke": "Poke (at most 100 characters)",
+          "hint": "Stops the run until someone approves or rejects it under Bot Flows → Approvals, or the time is up. The waiting run survives a backend restart and does not count against the time limit or the concurrent executions. Put the critical action on \"approved\". Only allowed where nothing else of the run still waits: not inside a Loop, not in a subflow, not behind a node with several connections on one output.",
+          "misplaced": "Saved, but these Approval nodes stand where a run cannot wait for a decision (inside a Loop, in a subflow, or behind a node with several connections on one output): {{names}}. Such a run ends with an error there."
         }
       },
       "paletteButton": "Nodes",
@@ -5332,6 +5407,33 @@
       },
       "members_one": "{{count}} client with counted time",
       "members_other": "{{count}} clients with counted time"
+    },
+    "flowApprovals": {
+      "title": "Approvals",
+      "intro": "Bot flows ask here before a critical action. Approve or reject; without a decision the flow goes on at \"expired\" when the time is up.",
+      "until": "waits until {{time}}",
+      "asked": "Asked {{time}} · trigger: {{trigger}}",
+      "decided": "decided {{time}} by {{by}}",
+      "actions": "What runs when approved",
+      "eventData_one": "Trigger data ({{count}} value)",
+      "eventData_other": "Trigger data ({{count}} values)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "otherRoles": "This flow lets other roles decide this approval.",
+      "noneTitle": "Nothing waiting",
+      "noneDescription": "No flow is waiting for an approval right now.",
+      "recent": "Recently decided",
+      "approvedToast": "Approved - the flow goes on.",
+      "rejectedToast": "Rejected - the flow goes on at \"rejected\".",
+      "gone": "Someone else decided this approval already, or it has expired.",
+      "flowOff": "The flow was switched off meanwhile; its run was cancelled.",
+      "decideFailed": "The decision could not be saved.",
+      "status": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "components": {
@@ -5452,7 +5554,11 @@
       "secretMapHint": "Assign each to a secret of this virtual server. One left unassigned keeps the flow switched off until a secret with that name exists.",
       "secretNotAssigned": "Not assigned",
       "secretsUnassigned": "Not assigned yet: {{names}}. The flow can be switched on once these secrets exist on the Secrets card.",
-      "exportSubflowsLater": "Subflows and flows that call one cannot be exported yet."
+      "isSubflow": "This file is a subflow.",
+      "subflowsIncluded_one": "Brings along 1 subflow: {{names}}",
+      "subflowsIncluded_other": "Brings along {{count}} subflows: {{names}}",
+      "subflowsImported_one": "Also imported 1 subflow ({{names}}). An admin approves it on the Bot Flows page before the flow can be switched on.",
+      "subflowsImported_other": "Also imported {{count}} subflows ({{names}}). An admin approves each on the Bot Flows page before the flow can be switched on."
     },
     "onlineCountFilter": {
       "title": {

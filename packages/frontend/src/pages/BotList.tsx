@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useBots, useCreateBot, useToggleBot } from '@/hooks/use-bots';
+import { useBots, useCreateBot, useToggleBot, useFlowApprovals } from '@/hooks/use-bots';
 import { useServerStore } from '@/stores/server.store';
 import { botsApi } from '@/api/bots.api';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Plus, Pencil, Trash2, Play, Clock, AlertTriangle, LayoutTemplate, Download, FileUp, ShieldAlert, ShieldCheck, Workflow } from 'lucide-react';
+import { Bot, Plus, Pencil, Trash2, Play, Clock, AlertTriangle, LayoutTemplate, Download, FileUp, ShieldAlert, ShieldCheck, Workflow, ClipboardCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { TemplateGallery } from '@/components/bots/TemplateGallery';
@@ -34,6 +34,8 @@ export default function BotList() {
   const { selectedConfigId, selectedSid } = useServerStore();
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const maySecrets = useAuthStore((s) => s.can('secrets.manage'));
+  const mayApprove = useAuthStore((s) => s.can('bots.approve'));
+  const pendingApprovals = useFlowApprovals(mayApprove).data?.pending.length ?? 0;
   const { data, isLoading } = useBots();
   const createBot = useCreateBot();
   const toggleBot = useToggleBot();
@@ -49,6 +51,11 @@ export default function BotList() {
   const [newKind, setNewKind] = useState<'flow' | 'subflow'>('flow');
 
   const [confirmDeletesId, setConfirmDeletesId] = useState<number | null>(null);
+  const approveSubflow = useMutation({
+    mutationFn: (id: number) => botsApi.approve(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bots'] }); toast.success(t('pages.botList.subflowApproved')); },
+    onError: (err: any) => toast.error(err?.response?.data?.error ?? t('components.bulkResult.unknownError')),
+  });
 
   const bots = Array.isArray(data) ? data : [];
 
@@ -58,6 +65,7 @@ export default function BotList() {
       const code = err?.response?.data?.code;
       // A flow that really deletes (dry run off) is switched on only after one more confirmation.
       if (code === 'CONFIRM_DELETES') return setConfirmDeletesId(id);
+      if (code === 'SUBFLOW_NOT_APPROVED') return void toast.error(t('pages.botList.subflowNotApproved', { names: err.response.data.details }));
       toast.error(code === 'APPROVAL_REQUIRED' ? t('pages.botList.approvalRequired') : secretErrorMessage(t, err) ?? err?.response?.data?.error ?? t('components.bulkResult.unknownError'));
     },
   });
@@ -90,6 +98,12 @@ export default function BotList() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{t('nav.items.botFlows')}</h1>
         <div className="flex flex-wrap items-center gap-2">
+          {mayApprove && (
+            <Button variant="outline" size="sm" onClick={() => navigate('/bots/approvals')}>
+              <ClipboardCheck className="h-4 w-4 mr-1" /> {t('nav.items.flowApprovals')}
+              {pendingApprovals > 0 && <Badge variant="warning" className="ml-1.5 px-1.5">{pendingApprovals}</Badge>}
+            </Button>
+          )}
           {isAdmin && <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><FileUp className="h-4 w-4 mr-1" /> {t('components.flowTemplates.import')}</Button>}
           <Button variant="outline" size="sm" onClick={() => setShowTemplates(true)}><LayoutTemplate className="h-4 w-4 mr-1" /> {t('pages.botList.fromTemplate')}</Button>
           <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-1" /> {t('pages.botList.newBot')}</Button>
@@ -147,9 +161,14 @@ export default function BotList() {
                     <Badge variant="outline" className="text-[10px]">{t('pages.botList.serverHash', { id: bot.serverConfigId })}</Badge>
                   )}
                   {bot.imported && !bot.approvedAt && (
-                    <Badge variant="warning" className="text-[10px] gap-1" title={t('pages.botList.approvalPendingHint')}>
+                    <Badge variant="warning" className="text-[10px] gap-1" title={t(bot.kind === 'subflow' ? 'pages.botList.subflowApprovalHint' : 'pages.botList.approvalPendingHint')}>
                       <ShieldAlert className="h-3 w-3" aria-hidden /> {t('pages.botList.approvalPending')}
                     </Badge>
+                  )}
+                  {bot.imported && !bot.approvedAt && bot.kind === 'subflow' && isAdmin && (
+                    <Button variant="outline" size="sm" className="h-6 px-2 text-[10px]" onClick={() => approveSubflow.mutate(bot.id)} disabled={approveSubflow.isPending}>
+                      <ShieldCheck className="mr-1 h-3 w-3" aria-hidden /> {t('pages.botList.approveSubflow')}
+                    </Button>
                   )}
                 </div>
                 {bot.imported && bot.approvedAt && (

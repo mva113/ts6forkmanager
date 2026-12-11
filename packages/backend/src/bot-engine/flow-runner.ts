@@ -15,9 +15,9 @@ import type {
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
   ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData, DebounceNodeData,
-  SubflowCallNodeData, SubflowExitNodeData, SubflowStartNodeData,
+  SubflowCallNodeData, SubflowExitNodeData, SubflowStartNodeData, ApprovalNodeData, ApprovalOutcome, FlowApprovalContext,
 } from '@ts6/common';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
 import { ALLOWED_WEBQUERY_COMMANDS } from './command-whitelist.js';
 import { isDebugEnabled } from '../utils/debug-flags.js';
@@ -25,7 +25,7 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  asVariableType, normalizeVariableValue, SUBFLOW_MAX_DEPTH, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  asVariableType, normalizeVariableValue, SUBFLOW_MAX_DEPTH, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, readFlowTestResponse, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
@@ -70,7 +70,14 @@ export function runtimeExceeded(startedAt: number, now: number, limitMs: number)
   return limitMs > 0 && now - startedAt > limitMs;
 }
 
+/** A test's forced branch for this node; only for the tested flow's own nodes (a subflow's may have the same ids). */
+const forcedBranch = (ctx: ExecutionContext, nodeId: string) => (ctx.depth === 0 ? ctx.trace?.forceBranches.get(nodeId) : undefined);
+
 const SUBFLOW_TIME_LIMIT = 'Time limit of the subflow call reached';
+/** Approval node (#49): where it may not stand, and the most characters of one value it shows. */
+export const APPROVAL_NOT_TAIL = 'An Approval node must be the last thing the execution waits on: not inside a Loop, a Subflow, after a Channel Create that moved the bot, or on a branch with another branch still to run';
+const APPROVAL_FIELD_MAX = 500;
+const POKE_MAX = 100; // TeamSpeak refuses a longer poke (1541, measured)
 export const FLOW_OFF_WHILE_WAITING ='Cancelled: the flow was switched off while this execution waited';
 
 /** The two WebQuery calls the flow actions make - what they get instead of a client, see FlowRunner.execute. */
@@ -440,9 +447,116 @@ export class FlowRunner {
     await this.visitEdges(this.getOutgoingEdges(nodeId, def), def, tail, visitNode);
   }
 
+  /**
+   * Parks the execution at an Approval node: stores its state, records what is asked, tells the
+   * chosen server groups, and ends this walk. BotEngine.decideApproval goes on with it later.
+   */
+  private async requestApproval(node: FlowNode, data: ApprovalNodeData, flowDef: FlowDefinition, ctx: ExecutionContext, client: FlowQueryClient): Promise<never> {
+    const expiresAt = new Date(Date.now() + data.timeoutMinutes * 60_000);
+    const context: FlowApprovalContext = {
+      text: (await ctx.resolveTemplate(data.text || '')).slice(0, APPROVAL_FIELD_MAX),
+      eventData: ctx.eventData,
+      actions: await this.approvalActions(node.id, flowDef, ctx),
+    };
+    const [, approval] = await this.prisma.$transaction([
+      this.prisma.botExecution.update({
+        where: { id: ctx.executionId },
+        data: { status: 'awaiting_approval', resumeNodeId: node.id, resumeAt: expiresAt, state: ctx.saveState() },
+      }),
+      this.prisma.flowApproval.create({
+        data: {
+          flowId: ctx.rootFlowId, executionId: ctx.executionId, nodeId: node.id, flowName: this.getFlow(ctx.rootFlowId)?.name ?? '',
+          triggeredBy: ctx.triggerType, context: JSON.stringify(context), approverRoles: data.approverRoles.trim(), expiresAt,
+        },
+      }),
+    ]);
+    await this.log(ctx, node, 'info', `Waiting for approval #${approval.id} (expires ${expiresAt.toISOString()})`);
+    if (data.notifyGroupIds.trim()) {
+      const text = `Approval #${approval.id} waiting: ${approval.flowName}${context.text ? ` - ${context.text}` : ''}`;
+      try {
+        const told = await this.notifyGroups(ctx, client, data.notifyGroupIds, data.notifyMode, text);
+        await this.log(ctx, node, 'info', `Approval #${approval.id}: told ${told} online client(s) by ${data.notifyMode === 'poke' ? 'poke' : 'private message'}`);
+      } catch (err: any) {
+        await this.log(ctx, node, 'warn', `Approval #${approval.id}: could not tell the server groups: ${err.message}`);
+      }
+    }
+    throw new ExecutionEnded('Waiting for approval');
+  }
+
+  /** The actions directly behind an Approval node's 'approved' output, their settings filled in for this execution. */
+  private async approvalActions(nodeId: string, flowDef: FlowDefinition, ctx: ExecutionContext): Promise<FlowApprovalContext['actions']> {
+    const out: FlowApprovalContext['actions'] = [];
+    for (const edge of this.getOutgoingEdges(nodeId, flowDef, 'approved')) {
+      const target = this.findNode(edge.target, flowDef);
+      if (target?.type !== 'action') continue;
+      const { label, actionType, nodeType: _n, testResponse: _t, retryAttempts: _r, ...rest } = target.data as any;
+      const fields: Record<string, string> = {};
+      for (const [key, value] of Object.entries(rest)) {
+        if (typeof value === 'string') { if (value) fields[key] = (await ctx.resolveTemplate(value)).slice(0, APPROVAL_FIELD_MAX); }
+        else if (typeof value === 'number' || typeof value === 'boolean') fields[key] = String(value);
+      }
+      out.push({ label: String(label ?? ''), actionType: String(actionType ?? ''), fields });
+    }
+    return out;
+  }
+
+  /** Sends text to every online voice client in these server groups (comma list), each once; returns how many. */
+  private async notifyGroups(ctx: ExecutionContext, client: FlowQueryClient, groupIds: string, mode: 'message' | 'poke', text: string): Promise<number> {
+    const cldbids = new Set<string>();
+    for (const sgid of groupIds.split(',').map((s) => s.trim()).filter(Boolean)) {
+      const rows = await client.executePost(ctx.sid, 'servergroupclientlist', { sgid });
+      for (const r of Array.isArray(rows) ? rows : []) cldbids.add(String(r.cldbid));
+    }
+    if (cldbids.size === 0) return 0;
+    const online = await client.executePost(ctx.sid, 'clientlist', {});
+    let told = 0;
+    for (const cl of Array.isArray(online) ? online : []) {
+      if (String(cl.client_type) !== '0' || !cldbids.has(String(cl.client_database_id))) continue;
+      try {
+        if (mode === 'poke') await client.executePost(ctx.sid, 'clientpoke', { clid: cl.clid, msg: text.slice(0, POKE_MAX) });
+        else await client.executePost(ctx.sid, 'sendtextmessage', { targetmode: 1, target: cl.clid, msg: text });
+        told++;
+      } catch { /* one unreachable client does not stop the others */ }
+    }
+    return told;
+  }
+
+  /**
+   * Goes on with an execution parked at an Approval node, on the output the decision names. The
+   * caller (BotEngine.decideApproval) has already marked the approval decided, only once.
+   * waitedMs is how long it waited, not counted against the time limit.
+   */
+  async continueAfterApproval(flow: FlowInfo, row: WaitingExecution, outcome: ApprovalOutcome, decidedBy: string, waitedMs: number): Promise<void> {
+    this.working++;
+    try {
+      let state: any;
+      try { state = JSON.parse(row.state!); } catch { /* handled below */ }
+      const nodeId = row.resumeNodeId;
+      const gone = !state || !nodeId ? 'Interrupted: its saved state could not be read'
+        : !flow.flowData.nodes.some((n) => n.id === nodeId) ? 'Interrupted: the flow was changed while this execution waited, and its Approval node is gone' : null;
+      if (gone) {
+        await this.prisma.botExecution.updateMany({ where: { id: row.id, status: 'awaiting_approval' }, data: { status: 'interrupted', endedAt: new Date(), error: gone, state: null } });
+        return;
+      }
+      // Written before the next node runs: a crash from here on interrupts the execution, it never repeats an action.
+      const claimed = await this.prisma.botExecution.updateMany({ where: { id: row.id, status: 'awaiting_approval' }, data: { status: 'running', state: null } });
+      if (claimed.count === 0) return;
+      const ctx = new ExecutionContext(this.prisma, flow.id, row.id, flow.serverConfigId, flow.virtualServerId,
+        row.triggeredBy, JSON.parse(row.triggerData || '{}'), state.timezone);
+      ctx.restoreState(state);
+      ctx.pausedMs += Math.max(0, waitedMs);
+      ctx.startedAt = row.startedAt.getTime();
+      await this.log(ctx, null, 'info', `Approval ${outcome}${outcome === 'expired' ? '' : ` by ${decidedBy}`}, going on at '${outcome}'`);
+      await this.drive(flow, ctx, (visit) => this.visitEdges(this.getOutgoingEdges(nodeId!, flow.flowData, outcome), flow.flowData, true, visit));
+    } finally {
+      this.working--;
+    }
+  }
+
   /** Ends the execution as failed once it has run longer than maxRuntimeMs in total (never in a flow test). */
   private async checkRuntime(ctx: ExecutionContext): Promise<void> {
-    if (ctx.trace || !runtimeExceeded(ctx.startedAt, Date.now(), this.maxRuntimeMs)) return;
+    // Time spent waiting for an approval does not count (#49 decision 8).
+    if (ctx.trace || !runtimeExceeded(ctx.startedAt + ctx.pausedMs, Date.now(), this.maxRuntimeMs)) return;
     const error = `Time limit: the execution ran longer than ${this.maxRuntimeMs / 60_000} min in total (limit set under Bot Flows → Executions)`;
     this.broadcast('bot:execution:failed', { flowId: ctx.flowId, executionId: ctx.executionId, error }, ctx.configId, ctx.sid);
     await this.endEarly(ctx, 'failed', error);
@@ -474,7 +588,7 @@ export class FlowRunner {
     visitNode: VisitNode,
     tail: boolean,
   ): Promise<void> {
-    const step = ctx.trace?.begin(node);
+    const step = ctx.trace?.begin(node, ctx.depth ? { subflow: ctx.subflowName ?? '', depth: ctx.depth } : undefined);
     if (!step) await this.log(ctx, node, 'debug', `Processing node '${node.data.label}' (type=${node.type})`);
 
     switch (node.type) {
@@ -497,7 +611,7 @@ export class FlowRunner {
         const evaluated = await ctx.evaluateCondition(condData.expression);
         await this.log(ctx, node, 'info', `Condition '${condData.expression}' → ${evaluated}`);
         // A test can force a branch (still evaluated above, so an expression error is shown either way).
-        const f = ctx.trace?.forceBranches.get(node.id);
+        const f = forcedBranch(ctx, node.id);
         const forced = typeof f === 'boolean' ? f : undefined;
         const result = forced ?? evaluated;
         if (step && forced !== undefined) step.forced = true;
@@ -516,7 +630,7 @@ export class FlowRunner {
           if (await ctx.evaluateCondition(cases[i])) { evaluated = `case_${i + 1}`; break; }
         }
         await this.log(ctx, node, 'info', `Switch → ${evaluated === 'else' ? 'no case true, else' : evaluated.replace('_', ' ')}`);
-        const forced = ctx.trace?.forceBranches.get(node.id);
+        const forced = forcedBranch(ctx, node.id);
         // A test can force an output the node has (still evaluated above, so expression errors show either way).
         const usable = typeof forced === 'string' && (forced === 'else' || Number(forced.slice(5)) <= cases.length) ? forced : undefined;
         const handle = usable ?? evaluated;
@@ -532,7 +646,7 @@ export class FlowRunner {
         const key = (await ctx.resolveTemplate(rl.key || '')).trim();
         // A test answers from the real counters but adds nothing to them.
         const { allowed, count } = this.rateLimiter.check(`${ctx.flowId}:${node.id}:${key}`, limit, windowSeconds * 1000, Date.now(), !ctx.trace);
-        const f = ctx.trace?.forceBranches.get(node.id);
+        const f = forcedBranch(ctx, node.id);
         const forced = typeof f === 'boolean' ? f : undefined;
         const result = forced ?? allowed;
         if (step && forced !== undefined) step.forced = true;
@@ -589,6 +703,20 @@ export class FlowRunner {
           break;
         }
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef), flowDef, tail, visitNode);
+        break;
+      }
+
+      case 'approval': {
+        if (ctx.trace) {
+          // A test asks nobody; it goes on as if the action had been approved.
+          ctx.trace.effect({ kind: 'note', code: 'approvalSimulated' });
+          if (step) step.branch = 'approved';
+          await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, 'approved'), flowDef, tail, visitNode);
+          break;
+        }
+        // The execution leaves memory while it waits, so nothing else of it may wait on the call stack (#49 decision 7).
+        if (!tail || ctx.depth > 0 || ctx.createdChannels.length > 0) throw new Error(APPROVAL_NOT_TAIL);
+        await this.requestApproval(node, node.data as ApprovalNodeData, flowDef, ctx, client);
         break;
       }
 
@@ -668,10 +796,13 @@ export class FlowRunner {
 
       case 'subflowExit': {
         const exit = node.data as SubflowExitNodeData;
-        // Only a called subflow has somewhere to return to; anywhere else the branch just ends here.
-        if (ctx.depth === 0) break;
         const values: Record<string, string> = {};
         for (const v of exit.values ?? []) values[v.name] = await ctx.resolveTemplate(v.value);
+        // Only a called subflow has somewhere to return to; a subflow tested on its own says where it ended.
+        if (ctx.depth === 0) {
+          if (ctx.trace) await this.log(ctx, node, 'info', `Ends at exit '${exit.name || node.data.label}'${Object.keys(values).length ? ` with ${JSON.stringify(values)}` : ''}`);
+          break;
+        }
         throw new SubflowExit(node.id, exit.name || node.data.label, values);
       }
 
@@ -691,7 +822,7 @@ export class FlowRunner {
           break;
         }
         ctx.setTemp(call.storeAs || 'subflow', { ...exit.values, exit: exit.name });
-        if (step) step.branch = exit.exitId;
+        if (step) { step.branch = exit.exitId; step.exit = exit.name; }
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, exit.exitId), flowDef, tail, visitNode);
         break;
       }
@@ -751,7 +882,8 @@ export class FlowRunner {
     if (!row || row.kind !== 'subflow') throw new Error(`Subflow ${call.subflowId || '(none chosen)'} does not exist`);
     if (row.serverConfigId !== ctx.configId || row.virtualServerId !== ctx.sid) throw new Error(`Subflow '${row.name}' belongs to another virtual server`);
     const raw = JSON.parse(row.flowData);
-    if (raw?.imported && !row.approvedAt) throw new Error(`Subflow '${row.name}' is imported and not approved by an admin yet`);
+    // A test writes nothing, so it may run an imported subflow before the admin approved it.
+    if (raw?.imported && !row.approvedAt && !ctx.trace) throw new Error(`Subflow '${row.name}' is imported and not approved by an admin yet`);
     const def = normalizeFlowData(raw);
     const start = def.nodes.find((n) => n.type === 'subflowStart');
     if (!start) throw new Error(`Subflow '${row.name}' has no Start node`);
@@ -765,7 +897,7 @@ export class FlowRunner {
     }
 
     await this.log(ctx, null, 'info', `Calling subflow '${row.name}' (version ${row.version})`);
-    const sub = ctx.forSubflow(row.id, params, Date.now() + call.timeoutSeconds * 1000);
+    const sub = ctx.forSubflow(row.id, row.name, params, Date.now() + call.timeoutSeconds * 1000);
     try {
       // Never tail: the caller goes on after it, so a Delay inside cannot survive a restart.
       await this.visitor(sub, client)(start, def, false);
@@ -1101,7 +1233,7 @@ export class FlowRunner {
     // C3: SSRF protection
     const urlCheck = await this.ssrf.validateUrl(url);
     const blocked = urlCheck.valid ? null : `Webhook URL blocked: ${urlCheck.error}`;
-    if (ctx.trace) return this.describeRequest(ctx, data.method || 'POST', url, headers, body, blocked, data.storeAs);
+    if (ctx.trace) return this.describeRequest(ctx, data.method || 'POST', url, headers, body, blocked, data.storeAs, data.testResponse, 10000);
     if (blocked) throw new Error(blocked);
 
     const response = await axios({
@@ -1195,7 +1327,7 @@ export class FlowRunner {
     // C3: SSRF protection
     const urlCheck = await this.ssrf.validateUrl(url);
     const blocked = urlCheck.valid ? null : `HTTP request URL blocked: ${urlCheck.error}`;
-    if (ctx.trace) return this.describeRequest(ctx, data.method || 'GET', url, headers, body, blocked, data.storeAs);
+    if (ctx.trace) return this.describeRequest(ctx, data.method || 'GET', url, headers, body, blocked, data.storeAs, data.testResponse, 15000);
     if (blocked) throw new Error(blocked);
 
     const response = await axios({
@@ -1221,15 +1353,33 @@ export class FlowRunner {
     }
   }
 
-  /** A test's HTTP request: shown, never sent; fails where the real one would before sending, and leaves storeAs empty. */
+  /**
+   * A test's HTTP request: shown, never sent; fails where the real one would before sending. Its answer is the
+   * node's test response when it has one (#51) - stored or failing the way a real answer would, with the same
+   * axios error shape so Retry and the error output treat it alike - else unknown, and storeAs stays empty.
+   */
   private describeRequest(
     ctx: ExecutionContext, method: string, url: string, headers: Record<string, string>,
     body: string | undefined, blocked: string | null, storeAs: string | undefined,
+    testResponse: unknown, timeoutMs: number,
   ): void {
     const trace = ctx.trace!;
-    trace.effect({ kind: 'http', method, url, headers: maskHeaders(headers), ...(body !== undefined && { body }), ...(blocked && { blocked }) });
+    const mock = readFlowTestResponse(testResponse);
+    trace.effect({ kind: 'http', method, url, headers: maskHeaders(headers), ...(body !== undefined && { body }), ...(blocked && { blocked }), ...(mock && { mock }) });
     if (blocked) throw new Error(blocked);
     parseRequestBody(body); // the real request sends the body as parsed JSON, so text that is no JSON fails it
+    if (mock) {
+      const status = mock.status ?? 0;
+      if (mock.kind === 'httpError') throw new AxiosError(`Request failed with status code ${status} (test response)`, status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST', undefined, undefined, { status } as any);
+      if (mock.kind === 'timeout') throw new AxiosError(`timeout of ${timeoutMs}ms exceeded (test response)`, 'ECONNABORTED');
+      if (mock.kind === 'networkError') throw new AxiosError('connect ECONNREFUSED (test response)', 'ECONNREFUSED');
+      if (storeAs) {
+        let stored: unknown = mock.body ?? '';
+        try { stored = JSON.parse(stored as string); } catch { /* not JSON: kept as text, like a real answer */ }
+        ctx.setTemp(storeAs, stored);
+      }
+      return;
+    }
     if (storeAs) {
       trace.simulating = true;
       ctx.setTemp(storeAs, '');
